@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ollie Drive 2</title>
+<style>
+:root{--blue:#0a8fd6;--deep:#07496f;--ink:#06283d;--card:#fff;--soft:#d9effb;--red:#e23b3b;--lime:#c8f04a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--blue);color:var(--ink);font:600 16px/1.35 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#app{max-width:520px;margin:auto;min-height:100%;display:flex;flex-direction:column;gap:10px;padding:max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom))}
+button,select,input{font:inherit;color:inherit}
+button{border:0;border-radius:14px;min-height:46px;padding:0 14px;background:var(--card);touch-action:manipulation;cursor:pointer}
+button:disabled{opacity:.45}
+button[aria-pressed=true],button[aria-selected=true]{background:var(--deep);color:#fff}
+:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+header{display:flex;gap:10px;align-items:center;justify-content:space-between;color:#fff}
+h1{font-size:26px;line-height:1.05;margin:0}
+#connect{background:var(--lime);color:var(--ink)}
+#info{background:var(--deep);color:#fff;border-radius:14px;padding:9px 12px;font-size:15px;min-height:42px}
+#info.bad{background:var(--red)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.tabs button{background:#ffffff40;color:#fff}
+.tabs button[aria-selected=true]{background:#fff;color:var(--ink)}
+section{display:flex;flex-direction:column;gap:10px;flex:1}
+section[hidden],[hidden]{display:none!important}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.grid button{padding:0 4px;font-size:15px}
+#stop{background:var(--red);color:#fff;font-size:22px;min-height:62px;position:sticky;bottom:max(8px,env(safe-area-inset-bottom));z-index:3;box-shadow:0 4px 0 #9d1f1f;touch-action:none}
+.pads{display:flex;gap:12px;flex:1;min-height:210px;max-height:330px}
+.pad{position:relative;background:var(--soft);border-radius:26px;touch-action:none;overflow:hidden;color:var(--deep);font-size:15px}
+.pad b{position:absolute;left:0;right:0;text-align:center;top:10px;pointer-events:none}
+.pad i{position:absolute;pointer-events:none;background:var(--blue);border-radius:22px}
+#gas{flex:0 0 36%}#gas i{left:10px;right:10px;height:58px;bottom:10px}
+#steer{flex:1}#steer i{width:76px;height:76px;left:calc(50% - 38px);top:calc(50% - 38px);border-radius:50%}
+#joy{margin:auto;width:min(78vw,300px);aspect-ratio:1;border-radius:50%;flex:none}
+#joy i{width:36%;height:36%;left:32%;top:32%;border-radius:50%}
+.pad.off{opacity:.5}
+.dots{display:flex;gap:8px;justify-content:space-between}
+.dots button{flex:1;padding:0;min-height:44px;border:3px solid #fff;border-radius:14px}
+.card{background:var(--card);border-radius:18px;padding:12px;display:grid;gap:10px}
+.card p{margin:0;font-weight:500;font-size:15px}
+.card button{background:var(--soft)}.card button[aria-pressed=true]{background:var(--deep)}
+.big{min-height:64px;font-size:20px;background:var(--lime)!important;color:var(--ink)!important}
+label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px}
+input[type=text],input[type=number],select{border:2px solid var(--soft);background:#fff;border-radius:12px;height:44px;padding:0 10px;font-size:16px;-webkit-user-select:text;user-select:text}
+input[type=number]{width:92px}
+#map{width:100%;display:block;border-radius:14px;background:#fff;touch-action:pan-y}#map.edit{touch-action:none}
+#spots:empty{display:none}#spots{grid-template-columns:repeat(2,minmax(0,1fr))}
+.route{display:flex;gap:8px}.route button:first-child{flex:1;text-align:left}
+</style>
+</head>
+<body>
+<div id="app">
+<header><div><h1>Ollie Drive 2</h1><span id="batt" style="font-size:14px">Not connected</span></div><button id="connect">Connect</button></header>
+<div id="info" role="status">Wake Ollie, hold your phone next to it, then tap Connect.</div>
+<div class="row tabs" role="tablist"><button role="tab" data-tab="drive" aria-selected="true">Drive</button><button role="tab" data-tab="places" aria-selected="false">Map</button><button role="tab" data-tab="cat" aria-selected="false">Cat play</button></div>
+
+<section id="t-drive">
+ <div class="row" id="speeds"><button data-s="30">Slow</button><button data-s="55">Normal</button><button data-s="100">Fast</button><button id="mode">1 thumb</button></div>
+ <div class="pads" id="two"><div class="pad" id="gas"><b>Gas</b><i></i></div><div class="pad" id="steer"><b>◀ Steer ▶</b><i></i></div></div>
+ <div class="pad" id="joy" hidden><b>▲ front</b><i></i></div>
+ <div class="grid" id="tricks"></div>
+ <div class="row"><button id="aimL">⟲ Hold</button><button id="aimSet">Set front</button><button id="aimR">Hold ⟳</button></div>
+ <div class="dots" id="colors"></div>
+</section>
+
+<section id="t-places" hidden>
+ <div class="card">
+  <div class="grid" id="spots"></div>
+  <div class="row"><button id="here">Ollie is here</button><button id="goHome">Back to start</button></div>
+  <canvas id="map" aria-label="Floor map. Tap a spot to send Ollie there."></canvas>
+  <p id="maptip">Sample room. Put Ollie on the green start spot, facing the arrow, and tap Ollie is here. Then tap where it should go.</p>
+  <div class="row"><button id="edit" aria-pressed="false">Edit map</button><button id="loadmap">Load a map</button></div>
+  <div id="tools" hidden class="card" style="padding:0">
+   <div class="grid"><button data-t="wall">Wall</button><button data-t="erase">Erase</button><button data-t="start">Start</button><button id="turn">Turn ↻</button></div>
+   <label>Width (feet) <input id="mw" type="number" min="4" max="60"></label>
+   <label>Length (feet) <input id="mh" type="number" min="4" max="60"></label>
+  </div>
+  <div id="paste" hidden class="card" style="padding:0"><label>Map file <input type="file" id="mapfile" accept=".txt,.json,text/plain,application/json" style="max-width:62%"></label><input type="text" id="maptext" placeholder="Paste map code here"><button id="usemap">Use this map</button></div>
+  <label>If it stops short or long: test drive went <span><input id="cal" type="number" min="5" max="300"> in</span></label>
+  <button id="caltest">Run 2-second test drive</button>
+ </div>
+ <div class="card"><p>Or teach a route: put Ollie at a spot you'll remember, record, and drive it slowly. Always replay from that spot, facing the same way.</p>
+  <button id="rec">● Record a route</button><div id="routes" style="display:grid;gap:8px"></div></div>
+</section>
+
+<section id="t-cat" hidden>
+ <div class="card"><button class="big" id="catgo">Start cat play</button>
+  <p id="catinfo">Ollie darts, creeps, wiggles and pauses like prey, and turns away when it bumps something.</p>
+  <label>Speed <select id="catspeed"><option value="22">Gentle</option><option value="30">Playful</option></select></label>
+  <label>Clear floor around Ollie <select id="catrange"><option value="80">Small, 3 ft each way</option><option value="150">Medium, 5 ft each way</option><option value="240">Large, 8 ft each way</option></select></label>
+  <label>Play for <select id="cattime"><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="8">8 minutes</option></select></label>
+  <p>Stay in the room, keep it away from stairs, and keep this screen open. Leaving the app stops Ollie.</p></div>
+</section>
+<button id="stop">STOP</button>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i), all=s=>[...document.querySelectorAll(s)]
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), wrap=a=>((a%360)+360)%360, diff=(a,b)=>wrap(a-b+180)-180, rad=a=>a*Math.PI/180
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('ollie.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ollie.'+k,JSON.stringify(v))}catch{}}}
+const say=(t,bad)=>{$('info').textContent=t;$('info').classList.toggle('bad',!!bad)}
+
+/* ---------- Bluetooth: only the newest move is ever sent; nothing queues up ---------- */
+const uuid=x=>`22bb746f-2b${x}-7554-2d6f-726568705327`
+let device=null,cmd=null,seq=0,writing=false,urgent=[],lastRoll='',lastAt=0,stops=0,raw=false
+function packet(did,cid,data=[],ack=false){const b=[did,cid,seq=(seq+1)&255,data.length+1,...data];return Uint8Array.of(255,ack?255:254,...b,~b.reduce((x,y)=>x+y)&255)}
+const w16=v=>[v>>8&255,v&255]
+const rollPkt=(s,h,go)=>packet(2,0x30,[s,...w16(h),go?1:0])
+const write=(c,b)=>c.properties?.writeWithoutResponse&&c.writeValueWithoutResponse?c.writeValueWithoutResponse(b):c.writeValue(b)
+const push=p=>{if(cmd){urgent.push(p);pump()}}
+const robot={speed:0,heading:0,go:false}
+async function pump(){
+  if(writing||!cmd)return
+  let p=urgent.shift()
+  if(!p){
+    if(raw)return
+    const s=Math.round(robot.speed),h=Math.round(wrap(robot.heading))%360,go=robot.go,k=s+'|'+h+'|'+go,now=performance.now()
+    if(go)stops=3
+    const due=k!==lastRoll||(go&&now-lastAt>180)||(!go&&stops>0&&now-lastAt>60)
+    if(!due)return
+    if(!go)stops--
+    lastRoll=k;lastAt=now;p=rollPkt(go?s:0,h,go)
+  }
+  const c=cmd;writing=true
+  try{await write(c,p)}catch(e){if(c===cmd)drop('Bluetooth stopped responding. Tap Connect again.')}
+  writing=false
+  if(urgent.length)pump()
+}
+function drop(msg){const d=device;device=cmd=null;urgent=[];pilot=null;raw=false;robot.go=false;robot.speed=0;ui();try{d?.gatt.disconnect()}catch{};$('batt').textContent='Not connected';if(msg)say(msg,true)}
+$('connect').onclick=async()=>{
+  if(cmd){halt();setTimeout(()=>{drop();say('Disconnected.')},250);return}
+  if(!navigator.bluetooth?.requestDevice)return say('Bluetooth needs the Bluefy app. Open this same link inside Bluefy.',true)
+  $('connect').disabled=true
+  try{
+    say('Pick the name that starts with 2B-.')
+    const d=device=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[uuid('b0'),uuid('a0')]})
+    d.addEventListener('gattserverdisconnected',()=>{if(device===d)drop('Ollie disconnected. Bring it closer and tap Connect.')},{once:true})
+    say('Waking Ollie…')
+    const g=await d.gatt.connect(), svc=await g.getPrimaryService(uuid('a0')), c=await svc.getCharacteristic(uuid('a1')), setup=await g.getPrimaryService(uuid('b0'))
+    for(const [i,v] of [['bd',[48,49,49,105,51]],['b2',[7]],['bf',[1]]])await write(await setup.getCharacteristic(uuid(i)),new Uint8Array(v))
+    if(device!==d)return
+    cmd=c;writing=false;lastRoll=''
+    try{const n=await svc.getCharacteristic(uuid('a6'));n.addEventListener('characteristicvaluechanged',e=>receive(e.target.value));await n.startNotifications()}catch{}
+    push(packet(2,2,[1]));push(packet(2,0x34,w16(500)))   // balance on; stop by itself after 0.5 s without commands
+    push(packet(2,0x12,[1,0x80,0x80,0x80,0x80,0x60]))      // report bumps
+    setFront();push(packet(2,0x11,[...w16(40),...w16(1),0,0,0,0,0,0x0c,0,0,0])) // send position 10x a second
+    askBattery();ui();say('Connected. Front is the way Ollie faces now.')
+  }catch(e){const none=e.name==='NotFoundError';drop();say(none?'Nothing picked. Wake Ollie and try again.':'Could not connect: '+e.message,true)}
+  $('connect').disabled=false
+}
+const askBattery=()=>push(packet(0,0x20,[],true))
+let inbox=[],bump=0,odo=null
+function receive(v){
+  inbox.push(...new Uint8Array(v.buffer,v.byteOffset,v.byteLength))
+  while(inbox.length>5){
+    if(inbox[0]!==255||(inbox[1]!==255&&inbox[1]!==254)){inbox.shift();continue}
+    const note=inbox[1]===254,len=note?inbox[3]<<8|inbox[4]:inbox[4]
+    if(len>200||!len){inbox.shift();continue}
+    if(inbox.length<5+len)return
+    const sum=inbox.slice(2,4+len).reduce((a,b)=>a+b,0)
+    if((~sum&255)!==inbox[4+len]){inbox.shift();continue}
+    const id=inbox[2],data=inbox.slice(5,4+len);inbox.splice(0,5+len)
+    const s16=i=>(data[i]<<8|data[i+1])<<16>>16
+    if(note&&id===7)bump=performance.now()
+    if(note&&id===3&&data.length>=4)odo={x:s16(0),y:s16(2)}
+    if(!note&&data.length===8){low=data[1]>=3;$('batt').textContent=(['','Charging','Battery OK','Battery low, charge it','Battery empty, charge it'][data[1]]||'Connected')+' · '+((data[2]<<8|data[3])/100).toFixed(1)+' V'}
+  }
+}
+let low=false
+setInterval(()=>{if(cmd&&!robot.go&&!raw)askBattery()},20000)
+function setFront(){push(packet(2,0x13,[0,0,0,0,0,0,0]));push(packet(2,1,[0,0]));robot.heading=0;odo=null}
+const tail=v=>push(packet(2,0x21,[v]))
+const light=(r,g,b)=>push(packet(2,0x20,[r,g,b,0]))
+
+/* ---------- one loop drives everything; a "pilot" is a trick, a route, a map trip or cat play ---------- */
+let pilot=null
+function halt(){
+  pilot=null;input.gas=input.steer=0;input.joy=null;input.spin=0;urgent=[]
+  robot.speed=0;robot.go=false;stops=4;lastRoll=''
+  if(raw){raw=false;push(packet(2,0x33,[0,0,0,0]));push(packet(2,2,[1]))}
+  push(rollPkt(0,Math.round(wrap(robot.heading))%360,false));recording&&endRec();ui()
+}
+function run(name,step,done){if(!cmd)return say('Connect to Ollie first.',true);if(raw)halt();pilot={name,step,done,t:0};bump=0;ui()}
+const input={gas:0,steer:0,joy:null,spin:0}
+let cap=store.get('cap',30),car=store.get('car',true),recording=null,prev=performance.now()
+setInterval(()=>{
+  const now=performance.now(),dt=Math.min(.15,(now-prev)/1000);prev=now
+  if(!cmd)return
+  if(pilot){
+    const p=pilot;p.t+=dt
+    const r=p.step(p.t,dt)
+    if(pilot!==p)return
+    if(!r){const done=p.done;halt();done?.()}
+    else if(!raw){robot.speed=r.speed*2.55;robot.heading=wrap(r.heading);robot.go=true}
+  }else manual(dt)
+  if(recording)recording.log.push([+dt.toFixed(3),Math.round(robot.go?robot.speed:0),Math.round(robot.heading)])
+  pump()
+},40)
+function manual(dt){
+  const top=recording?Math.min(cap,30):cap
+  if(input.spin){robot.heading=wrap(robot.heading+input.spin*100*dt);robot.speed=0;robot.go=true;return}
+  if(!car&&input.joy){const m=Math.hypot(...input.joy);if(m>.12){robot.heading=wrap(Math.atan2(input.joy[0],-input.joy[1])*180/Math.PI);robot.speed=(.12+.88*Math.min(1,m)**1.5)*top*2.55;robot.go=true;return}}
+  if(car&&(input.gas>.03||Math.abs(input.steer)>.08)){
+    const s=Math.abs(input.steer)<.08?0:Math.sign(input.steer)*Math.abs(input.steer)**1.6
+    robot.heading=wrap(robot.heading+s*(210-90*input.gas)*dt)
+    robot.speed=input.gas>.03?(.12+.88*input.gas**1.4)*top*2.55:0;robot.go=true;return}
+  robot.speed=0;robot.go=false
+}
+
+/* ---------- touch pads ---------- */
+function pad(el,move,end){let id=null;const at=e=>{const r=el.getBoundingClientRect();move((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)}
+  el.onpointerdown=e=>{if(id!==null)return;e.preventDefault();if(pilot)halt();id=e.pointerId;try{el.setPointerCapture(id)}catch{};at(e)}
+  el.onpointermove=e=>{if(e.pointerId===id)at(e)}
+  el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{if(e.pointerId===id){id=null;end()}}}
+const gasK=$('gas').querySelector('i'),stK=$('steer').querySelector('i'),joyK=$('joy').querySelector('i')
+pad($('gas'),(x,y)=>{input.gas=clamp((.86-y)/.68,0,1);gasK.style.transform=`translateY(${-input.gas*($('gas').clientHeight-78)}px)`},()=>{input.gas=0;gasK.style.transform=''})
+pad($('steer'),x=>{input.steer=clamp((x-.5)/.36,-1,1);stK.style.transform=`translateX(${input.steer*($('steer').clientWidth/2-44)}px)`},()=>{input.steer=0;stK.style.transform=''})
+pad($('joy'),(x,y)=>{let a=(x-.5)/.36,b=(y-.5)/.36,m=Math.max(1,Math.hypot(a,b));input.joy=[a/m,b/m];joyK.style.transform=`translate(${a/m*85}%,${b/m*85}%)`},()=>{input.joy=null;joyK.style.transform=''})
+for(const [id,d] of [['aimL',-1],['aimR',1]]){const b=$(id);b.onpointerdown=e=>{e.preventDefault();if(pilot)halt();input.spin=d;tail(255);say('Turn until the blue tail light points at you, then tap Set front.')};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>{input.spin=0}}
+$('aimSet').onclick=()=>{halt();setFront();tail(0);say('Front set.')}
+$('stop').onpointerdown=e=>{e.preventDefault();halt();say(cmd?'Stopped.':'Not connected.')}
+$('stop').onclick=halt
+addEventListener('blur',()=>cmd&&halt());addEventListener('pagehide',()=>cmd&&halt())
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&cmd)halt()})
+const keep=async()=>{try{await navigator.wakeLock?.request('screen')}catch{}}
+
+/* ---------- tricks ---------- */
+const pct=()=>Math.min(cap,55)
+function rawFor(sec,l,ls,r,rs){return()=>{run('trick',t=>{if(!raw){raw=true;urgent=[];push(packet(2,2,[0]));push(packet(2,0x33,[l,ls,r,rs]))}return t<sec},()=>{})}}
+const path=fn=>()=>{const h=robot.heading;let a=h;run('trick',(t,dt)=>{const r=fn(t);if(!r)return null;a=r.turn!==undefined?a+r.turn*dt:h+r.off;return{speed:r.speed*pct(),heading:a}})}
+const tricks={
+  Spin:rawFor(.9,1,190,2,190),
+  Donut:path(t=>t<3.2&&{speed:.8,turn:230}),
+  'Figure 8':path(t=>t<4&&{speed:.75,turn:t<2?180:-180}),
+  'Zigzag':path(t=>t<3.2&&{speed:.8,off:Math.floor(t/.4)%2?45:-45}),
+  Wiggle:path(t=>t<2.4&&{speed:0,off:Math.floor(t/.2)%2?30:-30}),
+  'Turn back':path(t=>t<.7&&{speed:0,off:180}),
+  Dash:path(t=>t<.8&&{speed:1,off:0}),
+  Hop:rawFor(.3,1,255,1,255)}
+for(const n in tricks){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{tricks[n]();if(cmd)say(n==='Hop'?'Hop launches hard. Give it lots of room.':n+'!')};$('tricks').append(b)}
+for(const [n,c] of [['Blue',[0,90,255]],['Green',[0,255,40]],['Yellow',[255,190,0]],['Red',[255,0,0]],['Pink',[255,0,110]],['White',[255,255,255]],['Off',[0,0,0]]]){const b=document.createElement('button');b.ariaLabel=n+' light';b.style.background=`rgb(${c})`;b.onclick=()=>cmd?light(...c):say('Connect to Ollie first.',true);$('colors').append(b)}
+
+/* ---------- position: Ollie's own tracking when it sends it and it makes sense, otherwise estimated ---------- */
+let perPct=store.get('k',3.2)   // cm per second at each 1% of speed (rough until calibrated)
+function tracker(){let x=0,y=0,ex=0,ey=0,o0=null,ox=0,oy=0,trust=true,step=0
+  return{move(speed,h,dt){const a=rad(h),d=speed*perPct*dt;ex+=Math.sin(a)*d;ey+=Math.cos(a)*d;step+=d;x+=Math.sin(a)*d;y+=Math.cos(a)*d
+    if(odo){o0??={x:odo.x-ex,y:odo.y-ey};const nx=odo.x-o0.x,ny=odo.y-o0.y
+      if(step>50){const e=Math.hypot(ex,ey),n=Math.hypot(nx,ny);if(e>50&&(n<e*.25||n>e*4||(nx*ex+ny*ey)/(n*e||1)<.7))trust=false;ox=nx;oy=ny}
+      if(trust){x=nx;y=ny}}
+    return{x,y}},get tracked(){return trust&&!!odo}}}
+
+/* ---------- cat play ---------- */
+$('catgo').onclick=()=>{
+  if(pilot?.name==='cat'){halt();return say('Cat play stopped.')}
+  if(low)return say('Battery is low. Charge Ollie first.',true)
+  const top=+$('catspeed').value,R=+$('catrange').value,T=+$('cattime').value*60,pos=tracker();keep()
+  let end=0,act='wait',h=robot.heading,s=0,seen=0,hue=0,p={x:0,y:0}
+  const rnd=(a,b)=>a+Math.random()*(b-a)
+  run('cat',(t,dt)=>{
+    if(t>T||low)return null
+    if(bump>seen){seen=bump;h=wrap(h+180+rnd(-50,50));act='creep';s=top*.6;end=t+rnd(.4,.8)}
+    const home=wrap(Math.atan2(-p.x,-p.y)*180/Math.PI),far=Math.hypot(p.x,p.y)>R
+    if(far&&s>0&&Math.abs(diff(h,home))>60){h=home+rnd(-20,20);act='creep';s=top*.7;end=t+.7}
+    if(t>end){
+      const k=Math.random();s=0
+      if(act!=='wait'&&k<.6){act='wait';end=t+rnd(.6,2.8)}
+      else if(k<.3){act='wiggle';end=t+rnd(.6,1.3)}
+      else if(k<.6){act='creep';s=top*.55;h+=rnd(-70,70);end=t+rnd(.5,1.3)}
+      else{act='dash';s=top;h+=rnd(-130,130);end=t+rnd(.35,.8)}
+      if(act==='dash'){hue=(hue+1)%3;light(...[[0,90,255],[0,255,60],[255,190,0]][hue])}
+    }
+    p=pos.move(s,h,dt)
+    $('catinfo').textContent='Playing. '+Math.ceil((T-t)/60)+' min left.'
+    return{speed:s,heading:h+(act==='wiggle'?(Math.floor(t/.18)%2?28:-28):0)}
+  },()=>{$('catinfo').textContent='Playtime is over.';say(low?'Stopped: battery is low.':'Cat play finished.')})
+  if(pilot)say('Cat play is on. Tap STOP any time.')
+}
+
+/* ---------- map: 20 cm squares ---------- */
+const CELL=20,ft=30.48
+const sample=()=>{const w=22,h=26,g=Array(w*h).fill(0),box=(x,y,a,b)=>{for(let j=y;j<y+b;j++)for(let i=x;i<x+a;i++)g[j*w+i]=1};box(0,12,8,1);box(12,12,10,1);box(3,3,5,3);box(15,17,4,4);return{name:'Sample room',w,h,g,start:[4,22,0],spots:[['Kitchen',17,5],['Couch',4,16]]}}
+let map=store.get('map',null)||sample(),me=null,route=[],tool=null
+let spotsFor=null
+const cv=$('map'),cx=cv.getContext('2d')
+function draw(){
+  const W=cv.clientWidth;if(!W)return;if(spotsFor!==map){spotsFor=map;$('spots').replaceChildren(...(map.spots||[]).map(([n,x,y])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>goTo(x,y);return b}))}
+  const k=W/map.w,D=devicePixelRatio||1;cv.style.height=k*map.h+'px';cv.width=W*D;cv.height=k*map.h*D;cx.setTransform(D,0,0,D,0,0)
+  cx.fillStyle='#eef8fe';cx.fillRect(0,0,W,k*map.h);cx.fillStyle='#07496f'
+  map.g.forEach((v,i)=>v&&cx.fillRect(i%map.w*k,Math.floor(i/map.w)*k,k+.5,k+.5))
+  if(tool){cx.strokeStyle='#0a8fd633';cx.beginPath();for(let i=0;i<=map.w;i++){cx.moveTo(i*k,0);cx.lineTo(i*k,map.h*k)}for(let i=0;i<=map.h;i++){cx.moveTo(0,i*k);cx.lineTo(W,i*k)}cx.stroke()}
+  const arrow=(x,y,a,c,r)=>{cx.save();cx.translate(x*k,y*k);cx.rotate(rad(a));cx.fillStyle=c;cx.beginPath();cx.arc(0,0,r,0,7);cx.fill();cx.fillStyle='#fff';cx.beginPath();cx.moveTo(0,-r*.7);cx.lineTo(r*.5,r*.4);cx.lineTo(-r*.5,r*.4);cx.fill();cx.restore()}
+  arrow(map.start[0]+.5,map.start[1]+.5,map.start[2],'#3f9b1d',12)
+  if(route.length){cx.strokeStyle='#e23b3b';cx.lineWidth=3;cx.setLineDash([6,5]);cx.beginPath();route.forEach((p,i)=>cx[i?'lineTo':'moveTo'](p[0]*k,p[1]*k));cx.stroke();cx.setLineDash([])}
+  cx.font='600 14px system-ui';cx.textAlign='center'
+  for(const [n,x,y] of map.spots||[]){cx.strokeStyle='#eef8fe';cx.lineWidth=5;cx.lineJoin='round';cx.strokeText(n,clamp((x+.5)*k,46,W-46),(y+.5)*k+5);cx.fillStyle='#07496f';cx.fillText(n,clamp((x+.5)*k,46,W-46),(y+.5)*k+5)}
+  if(me)arrow(me.x/CELL,me.y/CELL,me.base+robot.heading,'#0a8fd6',13)
+}
+const blocked=(x,y)=>x<0||y<0||x>=map.w||y>=map.h||!!map.g[y*map.w+x]
+function near(x,y){let n=0;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)if(blocked(x+i,y+j))n++;return n}
+function clear(a,b){const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])*4);for(let i=0;i<=n;i++){const x=a[0]+(b[0]-a[0])*i/(n||1),y=a[1]+(b[1]-a[1])*i/(n||1);for(const [dx,dy] of [[-.6,0],[.6,0],[0,-.6],[0,.6],[0,0]])if(blocked(Math.floor(x+dx),Math.floor(y+dy)))return false}return true}
+function plan(sx,sy,gx,gy){
+  const N=map.w*map.h,cost=new Float64Array(N).fill(1/0),from=new Int32Array(N).fill(-1),done=new Uint8Array(N),s=sy*map.w+sx,g=gy*map.w+gx,open=new Set([s]);cost[s]=0
+  while(open.size){let c=-1,b=1/0;for(const i of open){const f=cost[i]+Math.hypot(i%map.w-gx,Math.floor(i/map.w)-gy);if(f<b){b=f;c=i}}
+    if(c===g)break;open.delete(c);done[c]=1;const x=c%map.w,y=Math.floor(c/map.w)
+    for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){const X=x+i,Y=y+j,n=Y*map.w+X;if((!i&&!j)||blocked(X,Y)||done[n]||(i&&j&&(blocked(x+i,y)||blocked(x,y+j))))continue
+      const q=cost[c]+Math.hypot(i,j)*(1+near(X,Y)*.8);if(q<cost[n]){cost[n]=q;from[n]=c;open.add(n)}}}
+  if(cost[g]===1/0)return null
+  const p=[];for(let i=g;i>=0;i=from[i])p.unshift([i%map.w+.5,Math.floor(i/map.w)+.5])
+  const out=[p[0]];for(let i=0;i<p.length-1;){let j=p.length-1;while(j>i+1&&!clear(p[i],p[j]))j--;out.push(p[j]);i=j}
+  return out
+}
+function goTo(gx,gy){
+  if(!me)return say('First put Ollie on the green start spot and tap Ollie is here.',true)
+  if(!cmd)return say('Connect to Ollie first.',true)
+  if(blocked(gx,gy))return say('That spot is a wall or furniture. Tap open floor.',true)
+  if(pilot)halt()
+  const sx=clamp(Math.floor(me.x/CELL),0,map.w-1),sy=clamp(Math.floor(me.y/CELL),0,map.h-1),r=plan(sx,sy,gx,gy)
+  if(!r)return say('No open path to that spot. Check the map.',true)
+  r[0]=[me.x/CELL,me.y/CELL];route=r;let i=1,turning=.5;const pos=tracker(),x0=me.x,y0=me.y,base=me.base;let stuck=0,best=1/0
+  keep();run('map',(t,dt)=>{
+    if(bump){me=null;route=[];return null}
+    if(i>=r.length)return null
+    const tx=r[i][0]*CELL-me.x,ty=r[i][1]*CELL-me.y,d=Math.hypot(tx,ty),h=wrap(Math.atan2(tx,-ty)*180/Math.PI-base)
+    const last=i===r.length-1
+    if(d<(last?12:16)){i++;turning=.45;best=1/0;stuck=0;return{speed:0,heading:robot.heading}}
+    if(d<best-2){best=d;stuck=0}else stuck+=dt
+    if(stuck>2.5){me=null;route=[];return null}
+    turning-=dt;const sp=turning>0?0:clamp(d/6,9,20)
+    if(turning>0)stuck=0
+    const p=pos.move(sp,h,dt),b=rad(base);me.x=x0+p.x*Math.cos(b)+p.y*Math.sin(b);me.y=y0+p.x*Math.sin(b)-p.y*Math.cos(b);draw()
+    return{speed:sp,heading:h}
+  },()=>{route=[];draw();me?say('Arrived. If it is off, set it back on the start spot.'):say('Ollie hit something or lost its place. Put it back on the start spot.',true)})
+  if(pilot)say('On the way. Tap STOP any time.')
+}
+$('here').onclick=()=>{halt();if(!cmd)return say('Connect to Ollie first.',true);setFront();me={x:(map.start[0]+.5)*CELL,y:(map.start[1]+.5)*CELL,base:map.start[2]};draw();say('Got it. Now pick a place or tap the map.')}
+$('goHome').onclick=()=>goTo(map.start[0],map.start[1])
+const cellAt=e=>{const r=cv.getBoundingClientRect();return[clamp(Math.floor((e.clientX-r.left)/r.width*map.w),0,map.w-1),clamp(Math.floor((e.clientY-r.top)/r.height*map.h),0,map.h-1)]}
+let painting=false
+const paint=e=>{const [x,y]=cellAt(e);if(tool==='start'){map.start=[x,y,map.start[2]];map.g[y*map.w+x]=0}else map.g[y*map.w+x]=tool==='wall'?1:0;me=null;draw()}
+cv.onclick=e=>{if(!tool)goTo(...cellAt(e))}
+cv.onpointerdown=e=>{if(tool){e.preventDefault();painting=true;try{cv.setPointerCapture(e.pointerId)}catch{};paint(e)}}
+cv.onpointermove=e=>painting&&paint(e)
+cv.onpointerup=cv.onpointercancel=()=>{if(painting){painting=false;saveMap()}}
+const saveMap=()=>store.set('map',map)
+$('edit').onclick=()=>{halt();tool=tool?null:'wall';cv.classList.toggle('edit',!!tool);$('mw').value=Math.round(map.w*CELL/ft);$('mh').value=Math.round(map.h*CELL/ft);ui();draw()}
+all('[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;ui()})
+$('turn').onclick=()=>{map.start[2]=wrap(map.start[2]+45);me=null;saveMap();draw()}
+$('mw').onchange=$('mh').onchange=()=>{const w=clamp(Math.round((+$('mw').value||14)*ft/CELL),6,92),h=clamp(Math.round((+$('mh').value||14)*ft/CELL),6,92),g=Array(w*h).fill(0)
+  for(let y=0;y<Math.min(h,map.h);y++)for(let x=0;x<Math.min(w,map.w);x++)g[y*w+x]=map.g[y*map.w+x]
+  map={...map,w,h,g,start:[Math.min(map.start[0],w-1),Math.min(map.start[1],h-1),map.start[2]]};me=null;saveMap();draw()}
+$('loadmap').onclick=()=>$('paste').hidden=!$('paste').hidden
+$('usemap').onclick=()=>{try{const m=JSON.parse($('maptext').value);const w=+m.w,h=+m.h;if(!(w>5&&h>5&&w<=92&&h<=92&&m.start.length===3))throw 0
+  const g=Array(w*h).fill(0);for(const [x,y,a,b] of m.walls)for(let j=y;j<Math.min(h,y+b);j++)for(let i=x;i<Math.min(w,x+a);i++)g[j*w+i]=1
+  map={name:String(m.name||'My house'),w,h,g,start:m.start.map(Number),spots:(m.spots||[]).map(s=>[String(s[0]),+s[1],+s[2]])};me=null;saveMap();$('paste').hidden=true;$('maptip').textContent=map.name+' loaded. Put Ollie on the green start spot, facing the arrow, and tap Ollie is here.';draw()}catch{say('That map code is not complete. Copy it again.',true)}}
+$('mapfile').onchange=async()=>{const f=$('mapfile').files[0];if(f){$('maptext').value=await f.text();$('usemap').click()}}
+$('caltest').onclick=()=>{const h=robot.heading;run('test',t=>t<2&&{speed:15,heading:h},()=>say('Measure how far it went and type the inches above.'))}
+$('cal').onchange=()=>{const v=+$('cal').value;if(v>=5){perPct=v*2.54/2/15;store.set('k',perPct);say('Saved. Map distances now match your floor.')}}
+
+/* ---------- recorded routes ---------- */
+let routes=store.get('routes',[])
+$('rec').onclick=()=>{if(recording)return halt();if(!cmd)return say('Connect to Ollie first.',true);halt();setFront();recording={log:[]};document.querySelector('[data-tab=drive]').click();ui();say('Recording at slow speed. Drive, then tap STOP to save.')}
+function endRec(){const l=recording.log;recording=null;while(l.length&&!l[0][1])l.shift();while(l.length&&!l.at(-1)[1])l.pop();if(l.length>8){routes.push({name:'Route '+(routes.length+1),log:l});store.set('routes',routes);list();setTimeout(()=>say('Route saved. Find it under Map.'),50)}}
+function play(r,back){halt();if(!cmd)return say('Connect to Ollie first.',true);const l=back?[...r.log].reverse():r.log;if(!back)setFront();let i=0,left=0,pre=back?.7:.3;const off=back?180:0
+  run('route',(t,dt)=>{if(bump)return null;if(pre>0){pre-=dt;return{speed:0,heading:l[0][2]+off}}left+=dt;while(i<l.length&&left>=l[i][0]){left-=l[i][0];i++}if(i>=l.length)return null;return{speed:l[i][1]/2.55,heading:l[i][2]+off}},()=>say(bump?'Ollie bumped something and stopped.':'Route done.',!!bump));say((back?'Coming back: ':'Going: ')+r.name)}
+function list(){$('routes').replaceChildren(...routes.map((r,i)=>{const d=document.createElement('div');d.className='route';const mk=(t,f,l)=>{const b=document.createElement('button');b.textContent=t;b.ariaLabel=l||t;b.onclick=f;d.append(b)}
+  mk('▶ '+r.name,()=>play(r));mk('Back',()=>play(r,true));mk('✎',()=>{const n=document.createElement('input');n.type='text';n.value=r.name;n.maxLength=24;n.onchange=n.onblur=()=>{r.name=n.value.trim()||r.name;store.set('routes',routes);list()};d.replaceChildren(n);n.focus()},'Rename');mk('✕',()=>{routes.splice(i,1);store.set('routes',routes);list()},'Delete');return d}))}
+
+/* ---------- screen ---------- */
+function ui(){
+  $('connect').textContent=cmd?'Disconnect':'Connect'
+  all('#speeds [data-s]').forEach(b=>b.ariaPressed=+b.dataset.s===cap)
+  $('mode').textContent=car?'1 thumb':'2 thumbs';$('two').hidden=!car;$('joy').hidden=car
+  all('.pad').forEach(p=>p.classList.toggle('off',!cmd))
+  $('catgo').textContent=pilot?.name==='cat'?'Stop cat play':'Start cat play';if(pilot?.name!=='cat'&&/^Playing/.test($('catinfo').textContent))$('catinfo').textContent='Stopped.'
+  $('rec').textContent=recording?'■ Stop and save':'● Record a route'
+  $('tools').hidden=!tool;$('edit').ariaPressed=!!tool;$('edit').textContent=tool?'Done editing':'Edit map';all('[data-t]').forEach(b=>b.ariaPressed=b.dataset.t===tool)
+}
+all('#speeds [data-s]').forEach(b=>b.onclick=()=>{cap=+b.dataset.s;store.set('cap',cap);ui()})
+$('mode').onclick=()=>{halt();car=!car;store.set('car',car);ui();say(car?'Left thumb: gas. Right thumb: steer.':'Push the way you want Ollie to go. Set front first.')}
+all('[data-tab]').forEach(b=>b.onclick=()=>{if(pilot)halt();all('[data-tab]').forEach(x=>x.ariaSelected=x===b);for(const t of ['drive','places','cat'])$('t-'+t).hidden=t!==b.dataset.tab;draw()})
+addEventListener('resize',draw)
+if(!navigator.bluetooth)say('To drive, open this link inside the Bluefy app.',true)
+list();ui()
+}
+</script>
+</body>
+</html>
